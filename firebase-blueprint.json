@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Catalog product item available in the KartoOps marketplace.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "category": { "type": "string", "enum": ["Fashion", "Mobiles", "Electronics", "Beauty", "Home", "Appliances", "Toys & Baby", "Food & Health", "Auto Acc", "Sports", "Furniture", "Books", "2 Wheelers", "Audio", "Wearables", "Hardware", "Carry", "Home Lab", "Accessories"] },
+        "price": { "type": "number" },
+        "originalPrice": { "type": "number" },
+        "stock": { "type": "number" },
+        "rating": { "type": "number" },
+        "description": { "type": "string", "minLength": 4, "maxLength": 800 },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "brand", "category", "price", "stock", "description", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Real-time workspace project tracked by owners and team members.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "client": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Planning", "Active", "Review", "Completed"] },
+        "budget": { "type": "number" },
+        "spent": { "type": "number" },
+        "progress": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "client", "status", "budget", "spent", "progress", "dueDate", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ProjectTask": {
+      "title": "ProjectTask",
+      "description": "Individual task belonging to a workspace project.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "assignee": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "status": { "type": "string", "enum": ["Todo", "In Progress", "Done"] },
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "title", "assignee", "priority", "status", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer commerce order with real-time delivery tracking and encrypted PII envelope.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "totalAmount": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "itemsSummary": { "type": "string", "maxLength": 500 },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "COD"] },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Authorized", "Paid", "COD Due"] },
+        "deliveryStatus": { "type": "string", "enum": ["Order Placed", "Packed", "Shipped", "Out for Delivery", "Delivered"] },
+        "encryptedPii": { "type": "string", "maxLength": 4096 },
+        "etaLabel": { "type": "string", "maxLength": 64 },
+        "mfaVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "orderNumber", "totalAmount", "itemCount", "itemsSummary", "paymentMethod", "paymentStatus", "deliveryStatus", "encryptedPii", "etaLabel", "mfaVerified", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Billing ledger entry for order payments and workspace invoices.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "referenceId": { "type": "string", "maxLength": 64 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["UPI", "CARD", "COD"] },
+        "status": { "type": "string", "enum": ["Settled", "Pending COD", "Failed"] },
+        "encryptedReceiptMeta": { "type": "string", "maxLength": 2048 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "referenceId", "orderNumber", "amount", "method", "status", "encryptedReceiptMeta", "createdAt"]
+    },
+    "SupportMessage": {
+      "title": "SupportMessage",
+      "description": "Customer support chat message synced with Discord bridge.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "senderRole": { "type": "string", "enum": ["customer", "support", "discord-bot"] },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "relayedToDiscord": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "senderName", "senderRole", "body", "relayedToDiscord", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Push notification record for order updates and workspace alerts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 300 },
+        "category": { "type": "string", "enum": ["Order", "Payment", "Project", "Security"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "message", "category", "read", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-sensitive user display profile.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string", "maxLength": 80 },
+        "accountType": { "type": "string", "enum": ["civilian", "team"] },
+        "phoneVerified": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["displayName", "accountType", "phoneVerified", "pushEnabled", "createdAt", "updatedAt"]
+    },
+    "UserPrivatePii": {
+      "title": "UserPrivatePii",
+      "description": "Strictly isolated encrypted PII record for a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "encryptedVault": { "type": "string", "maxLength": 8192 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "encryptedVault", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted admin registry document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "team"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global storefront interface configuration editable by admins.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "maxLength": 40 },
+        "announcement": { "type": "string", "maxLength": 160 },
+        "heroBadge": { "type": "string", "maxLength": 80 },
+        "heroHeadline": { "type": "string", "maxLength": 120 },
+        "heroSubcopy": { "type": "string", "maxLength": 240 },
+        "primaryCtaLabel": { "type": "string", "maxLength": 40 },
+        "accentColor": { "type": "string", "enum": ["blue", "emerald", "indigo", "amber", "rose"] },
+        "footerNote": { "type": "string", "maxLength": 140 },
+        "freeShippingThreshold": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["announcement", "heroHeadline", "heroSubcopy", "freeShippingThreshold", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Marketplace product catalog."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Real-time workspace projects."
+    },
+    "/projects/{projectId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ProjectTask" },
+      "description": "Project task items gated by parent project ownership."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders with live delivery tracking and E2EE PII."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Billing and payment ledger entries."
+    },
+    "/supportMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/SupportMessage" },
+      "description": "Customer support chat messages."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User push notification records."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public user display profile."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivatePii" },
+      "description": "Isolated encrypted user PII."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified admin registry."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Storefront interface configuration."
+    }
+  }
+}

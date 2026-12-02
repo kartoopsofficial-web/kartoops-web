@@ -1,0 +1,437 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'onlinedigitalsolution0@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdminEmail() || (
+        isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidNonEmptyStr(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+        'name', 'brand', 'category', 'price', 'stock', 'description',
+        'published', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name', 'brand', 'category', 'price', 'originalPrice', 'stock',
+        'rating', 'description', 'imageUrl', 'published', 'createdBy',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidNonEmptyStr(data.name, 120) &&
+      isValidNonEmptyStr(data.brand, 60) &&
+      data.category in ['Fashion', 'Mobiles', 'Electronics', 'Beauty', 'Home', 'Appliances', 'Toys & Baby', 'Food & Health', 'Auto Acc', 'Sports', 'Furniture', 'Books', '2 Wheelers', 'Audio', 'Wearables', 'Hardware', 'Carry', 'Home Lab', 'Accessories'] &&
+      data.price is number && data.price >= 0 && data.price <= 10000000 &&
+      (!('originalPrice' in data) || (data.originalPrice is number && data.originalPrice >= 0)) &&
+      data.stock is number && data.stock >= 0 && data.stock <= 1000000 &&
+      (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5)) &&
+      isValidNonEmptyStr(data.description, 800) &&
+      (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 300)) &&
+      data.published is bool &&
+      isValidNonEmptyStr(data.createdBy, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+        'title', 'client', 'status', 'budget', 'spent', 'progress',
+        'dueDate', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'client', 'status', 'budget', 'spent', 'progress',
+        'dueDate', 'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidNonEmptyStr(data.title, 120) &&
+      isValidNonEmptyStr(data.client, 80) &&
+      data.status in ['Planning', 'Active', 'Review', 'Completed'] &&
+      data.budget is number && data.budget >= 0 &&
+      data.spent is number && data.spent >= 0 &&
+      data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+      isValidNonEmptyStr(data.dueDate, 32) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProjectTask(data) {
+      return data.keys().hasAll([
+        'projectId', 'title', 'assignee', 'priority', 'status',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'projectId', 'title', 'assignee', 'priority', 'status',
+        'ownerId', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.projectId) &&
+      isValidNonEmptyStr(data.title, 160) &&
+      isValidNonEmptyStr(data.assignee, 80) &&
+      data.priority in ['Low', 'Medium', 'High'] &&
+      data.status in ['Todo', 'In Progress', 'Done'] &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+        'ownerId', 'orderNumber', 'totalAmount', 'itemCount', 'itemsSummary',
+        'paymentMethod', 'paymentStatus', 'deliveryStatus', 'encryptedPii',
+        'etaLabel', 'mfaVerified', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'orderNumber', 'totalAmount', 'itemCount', 'itemsSummary',
+        'paymentMethod', 'paymentStatus', 'deliveryStatus', 'encryptedPii',
+        'etaLabel', 'mfaVerified', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      isValidNonEmptyStr(data.orderNumber, 40) &&
+      data.totalAmount is number && data.totalAmount >= 0 &&
+      data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 500 &&
+      isValidNonEmptyStr(data.itemsSummary, 500) &&
+      data.paymentMethod in ['UPI', 'CARD', 'COD'] &&
+      data.paymentStatus in ['Pending', 'Authorized', 'Paid', 'COD Due'] &&
+      data.deliveryStatus in ['Order Placed', 'Packed', 'Shipped', 'Out for Delivery', 'Delivered'] &&
+      isValidNonEmptyStr(data.encryptedPii, 4096) &&
+      isValidNonEmptyStr(data.etaLabel, 64) &&
+      data.mfaVerified is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+        'ownerId', 'referenceId', 'orderNumber', 'amount', 'method',
+        'status', 'encryptedReceiptMeta', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'referenceId', 'orderNumber', 'amount', 'method',
+        'status', 'encryptedReceiptMeta', 'createdAt'
+      ]) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      isValidNonEmptyStr(data.referenceId, 64) &&
+      isValidNonEmptyStr(data.orderNumber, 40) &&
+      data.amount is number && data.amount >= 0 &&
+      data.method in ['UPI', 'CARD', 'COD'] &&
+      data.status in ['Settled', 'Pending COD', 'Failed'] &&
+      isValidNonEmptyStr(data.encryptedReceiptMeta, 2048) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll([
+        'ownerId', 'senderName', 'senderRole', 'body', 'relayedToDiscord', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'senderName', 'senderRole', 'body', 'relayedToDiscord', 'createdAt'
+      ]) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      isValidNonEmptyStr(data.senderName, 80) &&
+      data.senderRole in ['customer', 'support', 'discord-bot'] &&
+      isValidNonEmptyStr(data.body, 1000) &&
+      data.relayedToDiscord is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'message', 'category', 'read', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'title', 'message', 'category', 'read', 'createdAt'
+      ]) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      isValidNonEmptyStr(data.title, 120) &&
+      isValidNonEmptyStr(data.message, 300) &&
+      data.category in ['Order', 'Payment', 'Project', 'Security'] &&
+      data.read is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserPublicProfile(data) {
+      return data.keys().hasAll([
+        'displayName', 'accountType', 'phoneVerified', 'pushEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'displayName', 'accountType', 'phoneVerified', 'pushEnabled', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidNonEmptyStr(data.displayName, 80) &&
+      data.accountType in ['civilian', 'team'] &&
+      data.phoneVerified is bool &&
+      data.pushEnabled is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivatePii(data) {
+      return data.keys().hasAll(['ownerId', 'encryptedVault', 'updatedAt']) &&
+      data.keys().hasOnly(['ownerId', 'encryptedVault', 'updatedAt']) &&
+      isValidNonEmptyStr(data.ownerId, 128) &&
+      isValidNonEmptyStr(data.encryptedVault, 8192) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+      isValidNonEmptyStr(data.email, 160) &&
+      data.role in ['admin', 'team'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll([
+        'announcement', 'heroHeadline', 'heroSubcopy', 'freeShippingThreshold', 'updatedBy', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'brandName', 'announcement', 'heroBadge', 'heroHeadline', 'heroSubcopy',
+        'primaryCtaLabel', 'accentColor', 'footerNote', 'freeShippingThreshold',
+        'updatedBy', 'updatedAt'
+      ]) &&
+      (!('brandName' in data) || isValidNonEmptyStr(data.brandName, 40)) &&
+      data.announcement is string && data.announcement.size() <= 160 &&
+      (!('heroBadge' in data) || (data.heroBadge is string && data.heroBadge.size() <= 80)) &&
+      isValidNonEmptyStr(data.heroHeadline, 120) &&
+      isValidNonEmptyStr(data.heroSubcopy, 240) &&
+      (!('primaryCtaLabel' in data) || isValidNonEmptyStr(data.primaryCtaLabel, 40)) &&
+      (!('accentColor' in data) || data.accentColor in ['blue', 'emerald', 'indigo', 'amber', 'rose']) &&
+      (!('footerNote' in data) || (data.footerNote is string && data.footerNote.size() <= 140)) &&
+      data.freeShippingThreshold is number && data.freeShippingThreshold >= 0 &&
+      isValidNonEmptyStr(data.updatedBy, 128) &&
+      data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Catalog Products: published items readable; writes restricted to Admins
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isBootstrappedAdminEmail();
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Projects & Subcollection Tasks
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(projectId) && isVerifiedUser() && isValidProject(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) && isVerifiedUser() && isValidProject(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().ownerId) &&
+            existing().status != 'Completed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'status', 'spent', 'progress', 'dueDate', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(projectId) && (isOwner(existing().ownerId) || isAdmin());
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(projectId) && isValidId(taskId) && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(projectId) && isSignedIn() && (
+          resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail()
+        );
+        allow create: if isValidId(projectId) && isValidId(taskId) && isVerifiedUser() &&
+          isValidProjectTask(incoming()) &&
+          incoming().projectId == projectId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/projects/$(projectId)) && (
+            get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+          );
+        allow update: if isValidId(projectId) && isValidId(taskId) && isVerifiedUser() &&
+          isValidProjectTask(incoming()) &&
+          incoming().projectId == existing().projectId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() || (
+              get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'assignee', 'priority', 'status', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(projectId) && isValidId(taskId) && (
+          get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+
+    // Orders: strict owner isolation, terminal lock on Delivered
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(orderId) && isVerifiedUser() && isValidOrder(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().deliveryStatus == 'Order Placed' &&
+        incoming().mfaVerified == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isVerifiedUser() && isValidOrder(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().orderNumber == existing().orderNumber &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(existing().ownerId) &&
+            existing().deliveryStatus != 'Delivered' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['etaLabel', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Transactions: immutable billing records after creation
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(transactionId) && isVerifiedUser() && isValidTransaction(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(transactionId) && isAdmin() && isValidTransaction(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(transactionId) && isAdmin();
+    }
+
+    // Support Chat Messages
+    match /supportMessages/{messageId} {
+      allow get: if isValidId(messageId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(messageId) && isVerifiedUser() && isValidSupportMessage(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // Push Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isBootstrappedAdminEmail());
+      allow create: if isValidId(notificationId) && isVerifiedUser() && isValidNotification(incoming()) &&
+        (incoming().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isVerifiedUser() && isValidNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            isOwner(existing().ownerId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Users (Split Collection: Public Profile + Isolated Private PII Vault)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdminEmail();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserPublicProfile(incoming()) &&
+        incoming().accountType == 'civilian' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() &&
+        isValidUserPublicProfile(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().accountType == existing().accountType &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneVerified', 'pushEnabled', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && isOwner(userId) &&
+          isValidUserPrivatePii(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId) && isVerifiedUser() && isOwner(userId) &&
+          isValidUserPrivatePii(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['encryptedVault', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Admin Registry
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdminEmail();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminUser(incoming()) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Storefront Interface Config
+    match /appConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if resource.data.freeShippingThreshold >= 0;
+      allow create, update: if isValidId(configId) && isAdmin() && isValidAppConfig(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isAdmin();
+    }
+  }
+}

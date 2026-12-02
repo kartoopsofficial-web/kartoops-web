@@ -1,0 +1,8 @@
+{
+  "name": "KartoOps",
+  "description": "Real-time project management workspace and encrypted multi-gateway e-commerce hub with live order tracking, push notifications, Discord support, and kiosk admin control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
